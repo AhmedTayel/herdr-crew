@@ -162,7 +162,8 @@ def main(argv):
         statusline()
     if kept:
         print(f"{len(kept)} file(s) differ and were kept; run with --upgrade to replace them (backups are made).")
-    print(f"done. What is left: {'python' if os.name == 'nt' else 'python3'} {KIT / 'setup.py'} check")
+    if not os.environ.get("CREW_UPDATING"):  # the updater prints its own ending
+        print(f"done. What is left: {'python' if os.name == 'nt' else 'python3'} {KIT / 'setup.py'} check")
 
 
 if __name__ == "__main__":

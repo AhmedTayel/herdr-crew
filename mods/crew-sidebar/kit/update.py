@@ -16,7 +16,7 @@ What it does:
      boards, inbox, registry and config.json are never touched
   5. the Crew relay and PR watcher restart themselves on the new code within a couple of minutes
 Python 3.9+, no dependencies."""
-import io, json, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
+import io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -167,7 +167,9 @@ def main(argv):
         print(f"backup: {dest}")
         replace(new_root)
         print("layout and mods: updated")
-        r = subprocess.run([sys.executable, str(new_root / "mods" / "crew-sidebar" / "kit" / "install.py"), "--upgrade"])
+        sys.stdout.flush()
+        r = subprocess.run([sys.executable, str(new_root / "mods" / "crew-sidebar" / "kit" / "install.py"), "--upgrade"],
+                           env={**os.environ, "CREW_UPDATING": "1"})
         if r.returncode:
             print(f"The kit installer failed (exit {r.returncode}). The old layout and mods are in {dest}.")
             return r.returncode
