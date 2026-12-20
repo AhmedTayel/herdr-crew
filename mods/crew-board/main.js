@@ -39,6 +39,20 @@ const question = note => { const m = /NEEDS YOU:\s*(.*)$/is.exec(note ?? ""); re
 // Right-clicked rows filter the PR sidebar: shared "board.prFilter" = { board, ids }.
 const FILTER = "board.prFilter";
 
+// Ticket links: "ticket_url" in ~/orchestrator/config.json. Either one template for every ticket,
+// "https://linear.app/acme/issue/{id}", or one per key prefix with "*" as the fallback:
+// {"ENG": "https://linear.app/acme/issue/{id}", "OPS": "https://acme.atlassian.net/browse/{id}"}.
+const TICKET_RE = /\b[A-Z][A-Z0-9]+-\d+\b/g;
+const ticketKeys = text => [...new Set(String(text ?? "").match(TICKET_RE) ?? [])];
+function ticketHref(conf, id) {
+  const tpl = typeof conf === "string" ? conf : conf && typeof conf === "object" ? (conf[id.split("-")[0]] ?? conf["*"]) : null;
+  return typeof tpl === "string" && tpl.includes("{id}") ? tpl.replaceAll("{id}", id) : null;
+}
+async function loadTicketUrl() {
+  try { return JSON.parse((await readTextFile(`${home()}/orchestrator/config.json`)) ?? "{}").ticket_url ?? null; } catch { return null; }
+}
+
+
 // Stages in order, as board.py writes them into each board (from ~/orchestrator/config.json); the last
 // one is "done". Unknown stage names show after these, before done.
 const DEFAULT_STAGES = ["Working", "In review", "Waiting for approval", "On staging", "Testing",
@@ -138,6 +152,25 @@ export default class StatusBoard extends View {
     });
   }
 
+  // The row's ticket: each key (ENG-12) is a pill that opens it in the browser; other text stays plain.
+  ticketPills(t, it) {
+    const text = String(it.ticket ?? "");
+    const keys = ticketKeys(text);
+    if (!keys.length) return div().min_w(0).flex_shrink(1).truncate().text_color(t.dim).child(text);
+    const shown = keys.slice(0, 2);
+    return h_flex().gap(3).min_w(0).flex_shrink(1).overflow_hidden().items_center()
+      .children(shown.map(id => {
+        const href = ticketHref(this.ticketUrl, id);
+        return h_flex().id(`ticket-${it.id}-${id}`).h(16).px(5).flex_none().items_center().rounded(4)
+          .border(1).border_color(t.border ?? t.hover).text_size(10.5).text_color(t.muted)
+          .when(Boolean(href), el => el.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+            .on_click((_e, cx) => { cx.stop_propagation(); openUrl(href); }))
+          .tooltip(href ? `Open ${id}\n${href}` : `${id}\nSet "ticket_url" in ~/orchestrator/config.json to open tickets from here`)
+          .child(id);
+      }))
+      .when(keys.length > shown.length, el => el.child(div().flex_none().text_size(10.5).text_color(t.dim).child(`+${keys.length - shown.length}`)));
+  }
+
   prChips(t, it) {
     const mine = this.prs.filter(p => p.board === this.board?.name && p.board_id === it.id);
     if (!mine.length) return null;
@@ -189,6 +222,7 @@ export default class StatusBoard extends View {
         boards.sort((a, b) => (a.name === "main" ? -1 : b.name === "main" ? 1 : a.name.localeCompare(b.name)));
         this.boards = boards;
         this.board = boards.find(b => b.name === this.active) ?? boards[0] ?? { items: [] };
+        this.ticketUrl = await loadTicketUrl();
         this.error = this.board?.error ? `${this.board.name}.json unreadable: ${this.board.error}` : null;
       } catch (e) {
         this.error = `boards unreadable: ${e}`;
@@ -251,7 +285,7 @@ export default class StatusBoard extends View {
       .child(liveMark(t, it.address ? agent : undefined))
       .when(Boolean(agent && appIcon(agent.program, 13, t)), el => el.child(appIcon(agent.program, 13, t)))
       .child(div().min_w(0).truncate().font_medium().text_color(t.foreground).child(it.agent || it.id))
-      .when(Boolean(it.ticket) && it.ticket !== it.agent, el => el.child(div().min_w(0).flex_shrink(1).truncate().text_color(t.dim).child(it.ticket)))
+      .when(Boolean(it.ticket) && it.ticket !== it.agent, el => el.child(this.ticketPills(t, it)))
       .child(div().flex_1())
       .when(Boolean(it.gone), el => el.child(div().flex_none().h(16).px(6).flex().items_center().rounded_full().border(1).border_color(t.blocked).text_size(10).text_color(t.blocked).child("agent gone")))
       .when((it.address ?? "").includes("/"), el => el.child(div().flex_none().h(16).px(6).flex().items_center().rounded_full().bg(t.hover).border(1).border_color(t.border ?? t.hover).text_size(10).text_color(t.muted).child(it.address.split("/")[0])))

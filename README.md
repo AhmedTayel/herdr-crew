@@ -9,6 +9,10 @@ Crew is [herdr](https://herdr.dev)'s own layout plus three panels:
   under it.
 - **Board**: what every agent is doing, grouped by stage, with a Needs you section at the top.
 - **PRs**: your pull requests with approvals, checks and a merge verdict.
+- **Ticket links**: ticket keys such as `ENG-12` on the board, and ticket group names in the PR panel, are pills
+  that open the ticket in your browser. Set where tickets live in `~/orchestrator/config.json`:
+  `"ticket_url": "https://linear.app/<workspace>/issue/{id}"`. For Jira, use `"https://<site>.atlassian.net/browse/{id}"`.
+  To use different trackers by key prefix: `{"ENG": "…/{id}", "*": "…/{id}"}`.
 
 The footer has a health light for the background scripts and a Claude usage meter.
 

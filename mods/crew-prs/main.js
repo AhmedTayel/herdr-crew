@@ -94,7 +94,11 @@ export default class PrBoard extends View {
   reload(cx) {
     cx.spawn(async (cx) => {
       try {
-        try { this.port = JSON.parse(await readTextFile(`${home()}/orchestrator/config.json`)).pr_port ?? 8787; } catch {}
+        try {
+          const cfg = JSON.parse((await readTextFile(`${home()}/orchestrator/config.json`)) ?? "{}");
+          this.port = cfg.pr_port ?? 8787;
+          this.ticketUrl = cfg.ticket_url ?? null;
+        } catch {}
         this.active = ((await readTextFile(`${this.boardDir}/active`).catch(() => "")) || "main").trim() || "main";
         const b = await readTextFile(`${this.boardDir}/boards/${this.active}.json`).catch(() => null);
         this.title = (b && JSON.parse(b).title) || this.active;
@@ -152,6 +156,18 @@ export default class PrBoard extends View {
       .child(div().text_size(11).text_color(t.muted).child(String(open)))
       .when(ready > 0, el => el.child(div().text_size(10.5).text_color(t.done).child(`✓${ready}`)))
       .when(bad > 0, el => el.child(div().text_size(10.5).text_color(t.blocked).child(`✗${bad}`)));
+  }
+
+  // A ticket group's name opens the ticket (ticket_url in config.json); a click elsewhere folds the group.
+  groupLabel(t, label, color) {
+    const id = this.view === "ticket" ? (String(label).match(/\b[A-Z][A-Z0-9]+-\d+\b/) ?? [])[0] : null;
+    const conf = this.ticketUrl;
+    const tpl = id && (typeof conf === "string" ? conf : conf && typeof conf === "object" ? (conf[id.split("-")[0]] ?? conf["*"]) : null);
+    const href = typeof tpl === "string" && tpl.includes("{id}") ? tpl.replaceAll("{id}", id) : null;
+    const el = div().id(`prs-ticket-${label}`).flex_none().text_size(11.5).font_medium().text_color(color).child(label);
+    return href ? el.px(4).rounded(4).border(1).border_color(t.border ?? t.hover).cursor_pointer()
+      .hover(s => s.bg(t.selected ?? t.hover)).tooltip(`Open ${id}\n${href}`)
+      .on_click((_e, cx) => { cx.stop_propagation(); openUrl(href); }) : el;
   }
 
   // Groups: by ticket (the board row it belongs to), or by verdict.
@@ -232,7 +248,7 @@ export default class PrBoard extends View {
             .cursor_pointer().hover(s => s.bg(t.hover))
             .on_click((_e, cx) => { isOpen ? this.folded.add(key) : this.folded.delete(key); cx.notify(); })
             .child(svg(`mods/workspace-chrome/chevron-${isOpen ? "down" : "right"}.svg`).size(11).text_color(t.dim))
-            .child(div().flex_none().text_size(11.5).font_medium().text_color(color).child(label))
+            .child(this.groupLabel(t, label, color))
             .when(Boolean(sub), el => el.child(div().min_w(0).truncate().text_size(11).text_color(t.dim).child(sub)))
             .child(div().text_size(11.5).text_color(t.dim).child(String(rows.length)));
           return [head, ...(isOpen ? rows.map(p => this.row(t, p, live, now)) : [])];

@@ -21,6 +21,9 @@ and don't start other agents.
    - Which Leads to start (multi-select; each is a Sonnet tab with one job, shown in the bottom dock):
      Reviewer, Tester, Advisor (recommended), Release manager, Bodyguard (security), Resource manager.
      More can be started later with `PY KIT/setup.py start-lead <role>`.
+   - Where tickets live, so ticket pills on the board open them: a Linear workspace, a Jira site, or none.
+     Write it as `ticket_url` in step 5 (`https://linear.app/<workspace>/issue/{id}`,
+     `https://<site>.atlassian.net/browse/{id}`).
    - Use the default stages and branches (Working, In review, Waiting for approval, On staging, Testing,
      Ready for release, Done; main/master = Done), or change them.
 4. Run the installer once with the chosen flags: `PY KIT/install.py [--rules] [--hooks] [--statusline]`.

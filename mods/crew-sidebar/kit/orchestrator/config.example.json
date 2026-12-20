@@ -1,12 +1,31 @@
 {
   "_comment": "Copy to ~/orchestrator/config.json and keep only what you change. Keys starting with _ are ignored.",
-  "stages": ["Working", "In review", "Waiting for approval", "On staging", "Testing", "Ready for release", "Done"],
-  "side_stages": ["Blocked", "Standing by"],
-  "pr_open": {"draft": "Working", "review": "In review", "approved": "Waiting for approval"},
+  "stages": [
+    "Working",
+    "In review",
+    "Waiting for approval",
+    "On staging",
+    "Testing",
+    "Ready for release",
+    "Done"
+  ],
+  "side_stages": [
+    "Blocked",
+    "Standing by"
+  ],
+  "pr_open": {
+    "draft": "Working",
+    "review": "In review",
+    "approved": "Waiting for approval"
+  },
   "merged_into": {
-    "main": "Done", "master": "Done",
-    "release/*": "Ready for release", "hotfix/*": "Ready for release",
-    "development": "On staging", "develop": "On staging", "staging": "On staging"
+    "main": "Done",
+    "master": "Done",
+    "release/*": "Ready for release",
+    "hotfix/*": "Ready for release",
+    "development": "On staging",
+    "develop": "On staging",
+    "staging": "On staging"
   },
   "github_org": "",
   "min_approvals": 1,
@@ -14,5 +33,8 @@
   "pr_port": 8787,
   "digest_max_chars": 8000,
   "notify": true,
-  "allow_subagents": false
+  "allow_subagents": false,
+  "ticket_url": "https://linear.app/acme/issue/{id}",
+  "_ticket_url": "Opens ticket keys like ENG-12 from the board. One template, or per prefix: {\"ENG\": \"https://linear.app/acme/issue/{id}\", \"OPS\": \"https://acme.atlassian.net/browse/{id}\", \"*\": \"...\"}. GitHub issues: https://github.com/<owner>/<repo>/issues/{id} with keys like GH-12 won't match; use a prefix map.",
+  "update_check": true
 }
