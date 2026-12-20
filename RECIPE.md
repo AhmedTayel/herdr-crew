@@ -1,7 +1,12 @@
 # Crew
 
+> **Already installed?** If `mods/crew-sidebar/mod.json` already exists in this herdr home with
+> `"repo": "AhmedTayel/herdr-crew"`, don't add a second copy or rename anything. Update it in place instead:
+> `python3 <herdr home>/mods/crew-sidebar/kit/update.py` (`python` on native Windows). The updater asks first and
+> backs up everything it replaces.
+
 A herdr window for running a team of coding agents: Herdr's own layout, plus an Agents sidebar that shows
-standing agents ("Leads") as cards with their workers nested under them. Two panels on the right show the
+standing agents ("Leads") in a dock at its bottom, with each Lead's workers grouped under it in the list. Two panels on the right show the
 Orchestrator's status board and your pull requests. Plain scripts keep both panels current, so the agents
 spend tokens on the work, not on reporting status.
 
