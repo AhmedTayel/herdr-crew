@@ -35,7 +35,7 @@ The only push into the Orchestrator's chat is a one-line nudge for a message mar
 ## Install
 
 The footer's **Crew** chip shows today's tokens spent running Crew itself: inbox pulls, reports, board updates,
-Lead start-ups, onboarding. The work agents do is not counted. Hover it for 7 and 30 days by kind. The relay counts
+Lead start-ups, onboarding. The work agents do is not counted. Click it for 7 and 30 days and the main kinds. The relay counts
 this from Claude Code's transcripts with plain code; `python3 ~/orchestrator/board/usage.py` prints the same numbers.
 
 Works on **macOS, Linux and Windows** (native or WSL). Needs herdr (with `hc` on PATH), Claude Code, Python 3.9+, and the GitHub CLI `gh` (logged in) for the PR panel.
@@ -93,14 +93,18 @@ the Orchestrator use `report.py`; workers of other Leads report to their Lead wi
 ## Updates
 
 Herdr copies a shared layout once and never updates it, so Crew checks for updates itself:
-- **The check:** once a day, the sidebar reads `mods/crew-sidebar/mod.json` from this repo on GitHub. It is one
-  small request, uses no tokens, and sends nothing about you.
-- **The chip:** when a newer version exists, the footer shows an **Update** chip. Hovering it shows what's new.
-- **Updating:** clicking the chip runs `kit/update.py` in a tab, a plain script with no agent and no tokens. It
-  lists the files that change and asks first. Then it backs up your layout and mods to
-  `~/.config/herdr-app/.crew-backup/<time>/` and installs the new version.
+- **The Crew chip:** in the sidebar footer, it shows today's tokens spent running Crew. Click it for the Crew
+  menu: the installed version and whether it's up to date, **Check for updates**, **Update to x.y.z** when there
+  is one, token use for today, 7 days and 30 days, and links to the changelog and the repo.
+- **Daily check:** once a day the sidebar reads `mods/crew-sidebar/mod.json` from this repo on GitHub. It is one
+  small request, uses no tokens, and sends nothing about you. When a newer version exists, the chip turns into
+  **Crew • Update**.
+- **Updating:** runs `kit/update.py` in a tab, a plain script with no agent and no tokens. It lists the files
+  that change and asks first. Then it backs up your layout and mods to `~/.config/herdr-app/.crew-backup/<time>/`
+  and installs the new version.
 - **After an update:** the relay and PR watcher restart on the new code by themselves.
-- **Turning it off:** set `"update_check": false` in `~/orchestrator/config.json`.
+- **Turning it off:** set `"update_check": false` in `~/orchestrator/config.json` to stop the daily check.
+  **Check for updates** still works.
 
 To update by hand: `python3 ~/.config/herdr-app/mods/crew-sidebar/kit/update.py`.
 

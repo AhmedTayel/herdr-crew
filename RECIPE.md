@@ -152,10 +152,19 @@ Settings > Look adds two switches: **Board panel** and **PR panel**.
 ## Updates
 
 - `mods/crew-sidebar/mod.json` carries `version` and `repo`.
-- **Daily check:** `watchUpdate()` fetches the repo's raw `mod.json` once a day; localStorage `crew.update`
-  holds `{at, latest, notes}`. When the remote version is newer, it also fetches `CHANGELOG.md` and keeps the
-  `## <version>` sections above the installed version as notes. The footer then shows an "Update" chip, with the
-  notes in its tooltip. `update_check: false` in config.json turns the check off.
+- **Update logic:** it lives in `crew.js`, shared by the footer and the Crew menu popup.
+  - `checkForUpdate(force)` fetches the repo's raw `mod.json`: once a day, or right away when forced.
+  - When the remote version is newer, it also fetches `CHANGELOG.md` and keeps the `## <version>` sections above
+    the installed one.
+  - It stores `{at, latest, notes, error}` in localStorage and shared state `crew.update`, so every view updates.
+  - Herdr's `fetch` takes only method, headers and body, so it has no cache option.
+- **The Crew chip:** shows today's crew tokens. When an update exists, it shows "Crew • Update" in the accent
+  color instead. Click opens `openOverlay({mod: "crew-sidebar", kind: "popup", props: {menu: "crew"}})`, which
+  renders `CrewMenu`:
+  - version and status (up to date, checked when; or the new version with three changelog bullets)
+  - Update to x.y.z, Check for updates, What's new, Open on GitHub
+  - token use from `health/crew-usage.json`
+  - `update_check: false` in config.json stops only the daily check
 - **The updater:** clicking the chip opens a tab running `kit/update.py`:
   1. downloads the main branch as a zip from codeload.github.com
   2. lists the files that change and asks

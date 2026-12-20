@@ -5,11 +5,13 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { LeadDock } from "./dock.js";
+import { CrewMenu, checkForUpdate, installed, pending, tokens } from "./crew.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
   init(_props, cx) {
     const options = props();
+    if (options?.menu === "crew") { this.crewMenu = new CrewMenu(cx); return; }
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
     this.part = options?.part ?? "spaces";
     const persist = !checking();
@@ -79,69 +81,17 @@ export default class SheetSide extends View {
     cx.timer.every(60000, () => load());
   }
 
-  // Updates: once a day, read mod.json on GitHub (one small request, no tokens). A newer version shows a footer
-  // chip with the CHANGELOG notes; clicking runs kit/update.py in a tab (plain Python, no agent).
-  // "update_check": false in ~/orchestrator/config.json turns this off.
+  // Updates: once a day (and on "Check for updates" in the Crew menu) crew.js reads mod.json on GitHub. A newer
+  // version shows the Update chip; the Crew menu has the rest. "update_check": false in config.json turns it off.
   watchUpdate(cx, persist) {
     if (!persist) return;
-    const ver = s => (String(s ?? "0").match(/\d+/g) ?? []).slice(0, 3).map(Number);
-    const newer = (a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < 3; i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0); } return false; };
     const check = () => cx.spawn(async (cx) => {
-      try {
-        const cfg = JSON.parse((await readTextFile(`${home()}/orchestrator/config.json`).catch(() => null)) ?? "{}");
-        if (cfg.update_check === false) { this.update = null; cx.notify(); return; }
-      } catch {}
-      let mine = {};
-      try { mine = JSON.parse(await readTextFile(`${appHome()}/mods/crew-sidebar/mod.json`)); } catch {}
-      if (!mine.repo || !mine.version) return;
-      let saved = null;
-      try { saved = JSON.parse(localStorage.getItem("crew.update") ?? "null"); } catch {}
-      if (!saved || Date.now() - saved.at > 86400000) {
-        try {
-          const raw = `https://raw.githubusercontent.com/${mine.repo}/main`;
-          const r = await fetch(`${raw}/mods/crew-sidebar/mod.json`);
-          const latest = r.ok ? (await r.json()).version : null;
-          let notes = "";
-          if (latest && newer(latest, mine.version)) {
-            const c = await fetch(`${raw}/CHANGELOG.md`);
-            const text = c.ok ? await c.text() : "";
-            let keep = false;
-            notes = text.split("\n").filter(l => {
-              const m = l.match(/^##\s*\[?v?(\d+\.\d+\.\d+)/);
-              if (m) keep = newer(m[1], mine.version);
-              return keep;
-            }).join("\n").trim();
-          }
-          saved = { at: Date.now(), latest, notes };
-          localStorage.setItem("crew.update", JSON.stringify(saved));
-        } catch { saved = saved ?? null; }
-      }
-      this.update = saved?.latest && newer(saved.latest, mine.version) ? { have: mine.version, ...saved } : null;
+      this.have = (await installed()).version ?? null;
+      await checkForUpdate(false);
       cx.notify();
     });
     check();
     cx.timer.every(3600000, () => check());
-  }
-
-  startUpdate() {
-    const wsl = window()?.platform === "windows" && Boolean(settings()?.wsl);
-    const toLinux = p => p.replace(/^([A-Za-z]):[\\/]/, (_m, d) => `/mnt/${d.toLowerCase()}/`).replace(/\\/g, "/");
-    const script = `${wsl ? toLinux(appHome()) : appHome()}/mods/crew-sidebar/kit/update.py`;
-    const windows = window()?.platform === "windows" && !wsl;
-    const argv = windows ? ["python", script]
-      : ["sh", "-c", '"$(command -v python3 || command -v python)" "$1"; echo; echo "(press Enter to close)"; read _', "crew-update", script];
-    localStorage.removeItem("crew.update"); // look again after the update
-    this.update = null;
-    run("tab.new", { name: "Crew update", folder: home(), argv, focus: true });
-  }
-
-  updateChip(t) {
-    const u = this.update;
-    const tip = `Crew ${u.latest} is available (you have ${u.have}).\n\n${u.notes || ""}\n\nClick: update in a tab (no agent, no tokens; it shows what changes and asks first).`;
-    return h_flex().id("crew-update").h(22).px(7).flex_none().items_center().rounded(6).cursor_pointer()
-      .bg(t.hover).text_size(11).text_color(t.accent ?? t.working).hover(s => s.bg(t.selected))
-      .tooltip(tip.trim()).on_click(() => this.startUpdate())
-      .child("Update");
   }
 
   startOnboarding() {
@@ -214,25 +164,23 @@ export default class SheetSide extends View {
         .child(pct === null ? "–" : `${pct}%`)));
   }
 
-  // What running the crew itself cost in tokens (inbox pulls, reports, board updates, onboarding...), apart from
-  // the work. Counted by board/usage.py in the relay from Claude Code's transcripts.
+  // The Crew chip: today's tokens spent running Crew itself (board/usage.py in the relay counts them). Click: the
+  // Crew menu (version, check for updates, token use, links).
   crewMeter(t) {
     const u = this.crewUsage;
-    if (!u) return null;
-    const k = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
-    const labels = u.labels ?? {};
-    const line = (name, x) => {
-      const by = Object.entries(x.by ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 4)
-        .map(([key, n]) => `  ${labels[key] ?? key} ${k(n)}`);
-      return [`${name}: ${k(x.total)} tokens${x.cached ? ` (+${k(x.cached)} cache reads)` : ""}`, ...by];
-    };
-    const tip = ["Tokens spent running Crew itself, apart from the work:",
-      ...line("Today", u.today), ...line("7 days", u.week), `30 days: ${k(u.month.total)}`,
-      `The rules add ~${k(u.rules_tokens ?? 0)} to each herdr session's context.`,
-      u.catching_up ? "Still reading older transcripts." : null].filter(Boolean).join("\n");
-    return h_flex().id("sheet-crew-usage").h(28).px(6).gap(4).flex_none().items_center().rounded(7)
-      .text_size(11.5).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
-      .child(div().child("Crew")).child(div().text_color(t.muted).child(k(u.today.total)));
+    const up = pending(this.have);
+    const accent = t.accent ?? t.working;
+    const tip = up
+      ? `Crew ${up.latest} is available (you have ${this.have}).\n\n${up.notes || ""}\n\nClick: update and more`.trim()
+      : [`Crew ${this.have ?? ""}`.trim(), u ? `Tokens running Crew today: ${tokens(u.today.total)} (7 days ${tokens(u.week.total)})` : null,
+         "Click: updates, token use, links"].filter(Boolean).join("\n");
+    return h_flex().id("sheet-crew-usage").h(28).px(6).gap(4).flex_none().items_center().rounded(7).cursor_pointer()
+      .text_size(11.5).text_color(up ? accent : t.dim).hover(s => s.bg(t.hover).text_color(up ? accent : t.foreground)).tooltip(tip)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(() => openOverlay({ mod: "crew-sidebar", kind: "popup", width: 280, height: 300, props: { menu: "crew" } }))
+      .child(div().child("Crew"))
+      .when(Boolean(up), el => el.child(div().size(6).rounded_full().bg(accent)).child(div().child("Update")))
+      .when(!up && Boolean(u), el => el.child(div().text_color(t.muted).child(tokens(u.today.total))));
   }
 
   button(t, id, glyph, label, action) {
@@ -295,13 +243,12 @@ export default class SheetSide extends View {
       .child(settings.w(22));
     const right = h_flex().gap(2).items_center().flex_none()
       .when(this.setupDone === false, el => el.child(this.setupChip(t)))
-      .when(this.setupDone !== false && Boolean(this.update), el => el.child(this.updateChip(t)))
-      .child(this.healthLight(t)).when(Boolean(this.crewUsage), el => el.child(this.crewMeter(t)))
+      .child(this.healthLight(t)).child(this.crewMeter(t))
       .child(this.usageMeter(t, false)).child(settings);
 
     // A hairline like the one over Agents: a long list ends here instead of running into the footer.
     return h_flex().size_full().px(8).items_center().justify_between().border_t(1).border_color(t.border)
-      .child(h_flex().id("sheet-machines").h(28).min_w(0).px(8).gap(9).items_center().rounded(7)
+      .child(h_flex().id("sheet-machines").h(28).min_w(0).overflow_hidden().px(8).gap(9).items_center().rounded(7)
         .text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(openMachines)
         .child(icon(machine ? "server" : "monitor", 15))
         .child(div().min_w(0).truncate().child(label)).child(icon("chevron-down", 13)))
@@ -367,6 +314,7 @@ export default class SheetSide extends View {
 
   render() {
     const t = theme();
+    if (this.crewMenu) return this.crewMenu.render(t);
     if (this.menu) return this.menu.render(t);
     const root = layout();
     const node = findNode(root, SIDEBAR.id);

@@ -2,6 +2,16 @@
 
 The sidebar reads this file to show what's new when an update is available. Each release has a `## <version>` heading.
 
+## 1.2.0 — 2026-12-20
+
+- **Crew menu:** click the Crew chip in the sidebar footer. It shows your version and whether it's up to date,
+  with **Check for updates** (checks GitHub right away), **Update to x.y.z** when there is one, token use for
+  today, 7 days and 30 days, and links to the changelog and the repo.
+- **Update notice:** an available update now turns the chip into "Crew • Update", instead of a separate chip
+  that didn't fit narrow sidebars.
+- **Fix:** the daily update check failed because herdr's `fetch` rejected an option. 1.0.0 and 1.1.0 never
+  showed updates, so update this one with `python3 ~/.config/herdr-app/mods/crew-sidebar/kit/update.py`.
+
 ## 1.1.0 — 2026-12-20
 
 - **Ticket pills:** ticket keys on the board, and ticket group names in the PR panel, open the ticket in your
