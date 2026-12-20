@@ -1,0 +1,18 @@
+{
+  "_comment": "Copy to ~/orchestrator/config.json and keep only what you change. Keys starting with _ are ignored.",
+  "stages": ["Working", "In review", "Waiting for approval", "On staging", "Testing", "Ready for release", "Done"],
+  "side_stages": ["Blocked", "Standing by"],
+  "pr_open": {"draft": "Working", "review": "In review", "approved": "Waiting for approval"},
+  "merged_into": {
+    "main": "Done", "master": "Done",
+    "release/*": "Ready for release", "hotfix/*": "Ready for release",
+    "development": "On staging", "develop": "On staging", "staging": "On staging"
+  },
+  "github_org": "",
+  "min_approvals": 1,
+  "pr_poll_seconds": 60,
+  "pr_port": 8787,
+  "digest_max_chars": 8000,
+  "notify": true,
+  "allow_subagents": false
+}
