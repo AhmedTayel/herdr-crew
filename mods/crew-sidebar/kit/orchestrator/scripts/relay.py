@@ -31,7 +31,9 @@ def main():
     C.log("relay", "relay started")
     print("crew relay running: inbox router every 5s, reconciler + reminders every minute. Ctrl+C stops.", flush=True)
     last_minute = 0.0
+    code = C.CodeWatch()
     while True:
+        code.check()
         error = None
         try:
             allow_me()  # the Orchestrator may register after the relay started

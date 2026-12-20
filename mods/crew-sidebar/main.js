@@ -24,6 +24,7 @@ export default class SheetSide extends View {
       this.watchUsage(cx, persist);
       this.watchHealth(cx, persist);
       this.watchSetup(cx, persist);
+      this.watchUpdate(cx, persist);
     }
   }
 
@@ -76,6 +77,71 @@ export default class SheetSide extends View {
     if (!persist) return;
     cx.spawn(async () => { try { for (;;) { await watchFolder(`${home()}/orchestrator`); load(); } } catch {} });
     cx.timer.every(60000, () => load());
+  }
+
+  // Updates: once a day, read mod.json on GitHub (one small request, no tokens). A newer version shows a footer
+  // chip with the CHANGELOG notes; clicking runs kit/update.py in a tab (plain Python, no agent).
+  // "update_check": false in ~/orchestrator/config.json turns this off.
+  watchUpdate(cx, persist) {
+    if (!persist) return;
+    const ver = s => (String(s ?? "0").match(/\d+/g) ?? []).slice(0, 3).map(Number);
+    const newer = (a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < 3; i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0); } return false; };
+    const check = () => cx.spawn(async (cx) => {
+      try {
+        const cfg = JSON.parse((await readTextFile(`${home()}/orchestrator/config.json`).catch(() => null)) ?? "{}");
+        if (cfg.update_check === false) { this.update = null; cx.notify(); return; }
+      } catch {}
+      let mine = {};
+      try { mine = JSON.parse(await readTextFile(`${appHome()}/mods/crew-sidebar/mod.json`)); } catch {}
+      if (!mine.repo || !mine.version) return;
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem("crew.update") ?? "null"); } catch {}
+      if (!saved || Date.now() - saved.at > 86400000) {
+        try {
+          const raw = `https://raw.githubusercontent.com/${mine.repo}/main`;
+          const r = await fetch(`${raw}/mods/crew-sidebar/mod.json`);
+          const latest = r.ok ? (await r.json()).version : null;
+          let notes = "";
+          if (latest && newer(latest, mine.version)) {
+            const c = await fetch(`${raw}/CHANGELOG.md`);
+            const text = c.ok ? await c.text() : "";
+            let keep = false;
+            notes = text.split("\n").filter(l => {
+              const m = l.match(/^##\s*\[?v?(\d+\.\d+\.\d+)/);
+              if (m) keep = newer(m[1], mine.version);
+              return keep;
+            }).join("\n").trim();
+          }
+          saved = { at: Date.now(), latest, notes };
+          localStorage.setItem("crew.update", JSON.stringify(saved));
+        } catch { saved = saved ?? null; }
+      }
+      this.update = saved?.latest && newer(saved.latest, mine.version) ? { have: mine.version, ...saved } : null;
+      cx.notify();
+    });
+    check();
+    cx.timer.every(3600000, () => check());
+  }
+
+  startUpdate() {
+    const wsl = window()?.platform === "windows" && Boolean(settings()?.wsl);
+    const toLinux = p => p.replace(/^([A-Za-z]):[\\/]/, (_m, d) => `/mnt/${d.toLowerCase()}/`).replace(/\\/g, "/");
+    const script = `${wsl ? toLinux(appHome()) : appHome()}/mods/crew-sidebar/kit/update.py`;
+    const windows = window()?.platform === "windows" && !wsl;
+    const argv = windows ? ["python", script]
+      : ["sh", "-c", '"$(command -v python3 || command -v python)" "$1"; echo; echo "(press Enter to close)"; read _', "crew-update", script];
+    localStorage.removeItem("crew.update"); // look again after the update
+    this.update = null;
+    run("tab.new", { name: "Crew update", folder: home(), argv, focus: true });
+  }
+
+  updateChip(t) {
+    const u = this.update;
+    const tip = `Crew ${u.latest} is available (you have ${u.have}).\n\n${u.notes || ""}\n\nClick: update in a tab (no agent, no tokens; it shows what changes and asks first).`;
+    return h_flex().id("crew-update").h(22).px(7).flex_none().items_center().rounded(6).cursor_pointer()
+      .bg(t.hover).text_size(11).text_color(t.accent ?? t.working).hover(s => s.bg(t.selected))
+      .tooltip(tip.trim()).on_click(() => this.startUpdate())
+      .child("Update");
   }
 
   startOnboarding() {
@@ -229,6 +295,7 @@ export default class SheetSide extends View {
       .child(settings.w(22));
     const right = h_flex().gap(2).items_center().flex_none()
       .when(this.setupDone === false, el => el.child(this.setupChip(t)))
+      .when(this.setupDone !== false && Boolean(this.update), el => el.child(this.updateChip(t)))
       .child(this.healthLight(t)).when(Boolean(this.crewUsage), el => el.child(this.crewMeter(t)))
       .child(this.usageMeter(t, false)).child(settings);
 

@@ -144,8 +144,25 @@ Settings > Look adds two switches: **Board panel** and **PR panel**.
   onboarder reads one short list instead of exploring. `crew-sidebar/main.js` adds `watchSetup`,
   `startOnboarding` (`run("tab.new", {name, folder, argv, task?, focus})`) and `setupChip`.
 
+## Updates
+
+- `mods/crew-sidebar/mod.json` carries `version` and `repo`.
+- **Daily check:** `watchUpdate()` fetches the repo's raw `mod.json` once a day; localStorage `crew.update`
+  holds `{at, latest, notes}`. When the remote version is newer, it also fetches `CHANGELOG.md` and keeps the
+  `## <version>` sections above the installed version as notes. The footer then shows an "Update" chip, with the
+  notes in its tooltip. `update_check: false` in config.json turns the check off.
+- **The updater:** clicking the chip opens a tab running `kit/update.py`:
+  1. downloads the main branch as a zip from codeload.github.com
+  2. lists the files that change and asks
+  3. backs up the layout and mods to `<herdr home>/.crew-backup/<time>/`
+  4. overwrites the mod folders in place and removes files the new version dropped
+  5. runs the new `kit/install.py --upgrade`, then `herdr-app check` on each mod
+- **Restarts:** `common.CodeWatch` makes the relay and PR watcher re-exec themselves once their code files
+  have been unchanged for 10 seconds after a change.
+
 ## Watch out
 
+- The sidebar contacts GitHub once a day (`raw.githubusercontent.com`) for the update check.
 - **Windows and macOS alike.** Everything outside the mods is Python 3.9+ with no shell scripts:
   - installers, `setup.py`, and the status line hook
   - file I/O is UTF-8 explicitly, and output is reconfigured to UTF-8

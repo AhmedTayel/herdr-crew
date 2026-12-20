@@ -300,7 +300,7 @@ class Hook(http.server.BaseHTTPRequestHandler):
 
 
 def watch(every, port, quiet):
-    listening = False
+    listening, srv = False, None
     try:
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Hook)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -311,7 +311,9 @@ def watch(every, port, quiet):
     log(f"polling GitHub every {every}s; Ctrl+C stops")
     state = load(STATE, {})
     again = 0.0
+    code = C.CodeWatch()
     while True:
+        code.check(lambda: srv and srv.server_close())  # free the port for the restarted watcher
         prev = state
         prev["push"] = time.time() - Hook.last_event < 3600
         state = check(prev, quiet, listening)

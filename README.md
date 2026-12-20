@@ -86,6 +86,23 @@ spawn.py docs --tab --brief-file ~/notes/docs-task.md      # --tab: a visible ta
 The brief goes to `~/orchestrator/briefs/<name>.md` with a footer saying whom to report to and how. Workers of
 the Orchestrator use `report.py`; workers of other Leads report to their Lead with `hc send`.
 
+## Updates
+
+Herdr copies a shared layout once and never updates it, so Crew checks for updates itself:
+- **The check:** once a day, the sidebar reads `mods/crew-sidebar/mod.json` from this repo on GitHub. It is one
+  small request, uses no tokens, and sends nothing about you.
+- **The chip:** when a newer version exists, the footer shows an **Update** chip. Hovering it shows what's new.
+- **Updating:** clicking the chip runs `kit/update.py` in a tab, a plain script with no agent and no tokens. It
+  lists the files that change and asks first. Then it backs up your layout and mods to
+  `~/.config/herdr-app/.crew-backup/<time>/` and installs the new version.
+- **After an update:** the relay and PR watcher restart on the new code by themselves.
+- **Turning it off:** set `"update_check": false` in `~/orchestrator/config.json`.
+
+To update by hand: `python3 ~/.config/herdr-app/mods/crew-sidebar/kit/update.py`.
+
+**Releasing** (for the maintainer): bump `version` in `mods/crew-sidebar/mod.json`, add a `## <version>`
+section to `CHANGELOG.md`, and push to `main`.
+
 ## Suggested Leads
 
 A Lead is a standing Claude tab with one job. The onboarder offers these, and you can start more at any time with

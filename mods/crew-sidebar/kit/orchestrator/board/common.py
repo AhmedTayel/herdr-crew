@@ -100,6 +100,38 @@ def heartbeat(key, name, every, **extra):
     write_json(HEALTH / f"{key}.json", {"at": time.time(), "every": every, "name": name, **extra})
 
 
+class CodeWatch:
+    """Restarts a long-running script (relay, PR watcher) after its code was updated, once the files have been
+    quiet for 10 seconds, so an install in progress is never loaded half-way."""
+
+    def __init__(self):
+        self.stamp, self.seen, self.since = self.now(), None, 0.0
+
+    @staticmethod
+    def now():
+        files = [f for d in ("board", "scripts", "prs") for f in (ROOT / d).glob("*.py")]
+        return max((f.stat().st_mtime for f in files if f.exists()), default=0.0)
+
+    def check(self, before_restart=None):
+        cur = self.now()
+        if cur == self.stamp:
+            return
+        if cur != self.seen:
+            self.seen, self.since = cur, time.time()
+            return
+        if time.time() - self.since < 10:
+            return
+        log("relay", f"code updated: restarting {pathlib.Path(sys.argv[0]).name}")
+        print(f"{time.strftime('%H:%M:%S')} Crew was updated: restarting with the new code", flush=True)
+        if before_restart:
+            before_restart()
+        argv = [sys.executable] + sys.argv
+        if os.name == "nt":  # no exec on Windows: run the new code as a child and pass on its exit code
+            import subprocess
+            sys.exit(subprocess.call(argv))
+        os.execv(sys.executable, argv)
+
+
 def registry():
     """role -> hc address, from registry/<role> files, plus the Orchestrator (first word of board/owner)."""
     out = {}

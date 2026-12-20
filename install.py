@@ -28,7 +28,9 @@ def place(rel, upgrade):
         if not upgrade:
             print(f"kept (differs): {dst}  (--upgrade replaces it)")
             return
-        dst.rename(dst.with_name(f"{dst.name}.bak-{STAMP}"))
+        bak = APP / ".crew-backup" / STAMP / rel  # outside mods/, so herdr doesn't load the backup as a mod
+        bak.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(dst), str(bak))
     dst.parent.mkdir(parents=True, exist_ok=True)
     (shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*SKIP)) if src.is_dir() else shutil.copy2(src, dst))
     print(f"  {dst}")

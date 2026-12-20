@@ -1,4 +1,6 @@
 {
   "place": "none",
+  "version": "1.0.0",
+  "repo": "AhmedTayel/herdr-crew",
   "cloned_from": { "name": "sheet-side", "version": "0.1.20" }
 }
