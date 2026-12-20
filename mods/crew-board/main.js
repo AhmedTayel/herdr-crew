@@ -109,7 +109,7 @@ export default class StatusBoard extends View {
   loadInbox(cx) {
     cx.spawn(async (cx) => {
       const q = await readTextFile(`${home()}/orchestrator/inbox/queue.jsonl`).catch(() => "");
-      const lines = String(q).split("\n").filter(l => l.trim());
+      const lines = String(q ?? "").split("\n").filter(l => l.trim()); // a missing file reads as null, not ""
       let urgent = false;
       for (const l of lines) { try { if (JSON.parse(l).urgent) urgent = true; } catch {} }
       if (lines.length !== this.inbox || urgent !== this.inboxUrgent) {

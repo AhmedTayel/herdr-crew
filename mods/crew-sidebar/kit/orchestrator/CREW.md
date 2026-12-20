@@ -3,6 +3,16 @@
 These rules apply only when `$HC_TERMINAL_ID` is set (you run in herdr). Otherwise ignore this file.
 On Windows (not WSL), type `python` wherever this says `python3`.
 
+## When to start a helper
+A new agent costs 15–30k tokens before it does anything: system prompt, tools and rules, plus files it re-reads.
+It saves tokens only when its work is bigger than its answer.
+- Start one when the reading is much bigger than the answer (logs, many files, a codebase sweep), when a cheaper
+  model can do it, when it can run in parallel or for a long time, or when you want a review that isn't
+  anchored on your own reasoning.
+- Do it yourself when it's a handful of commands, when it depends on what this conversation already knows
+  (decisions, things ruled out, the user's preferences), or when you need the result for your next step.
+- Briefs lose context: write in what was decided and ruled out. Check a worker's report before you trust it.
+
 ## Starting agents
 - Start every helper agent as a herdr terminal with the spawn script. Never use Claude's built-in
   subagents (the Agent/Task tool): herdr can't see them, so they don't show up nested under you.
