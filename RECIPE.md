@@ -115,6 +115,15 @@ Settings > Look adds two switches: **Board panel** and **PR panel**.
   Agent/Task tool when `HC_TERMINAL_ID` is set, so no agent is invisible to herdr. Overrides: a description
   starting `[override: <reason>]` (logged to `inbox/guard.log`), env `CREW_ALLOW_SUBAGENTS=1`, or config
   `allow_subagents: true`.
+- `scripts/resume.py`: SessionStart/SessionEnd hooks (also `install.py --hooks`, and `--upgrade` when the guard
+  hook is there). Herdr's core brings back a lost "kept" terminal with the resume command its program last
+  reported over OSC 7577 (the Program Resume Protocol), or with a bare shell. On SessionStart the hook finds its
+  claude process (`~/.claude/sessions/<pid>.json`), then writes
+  `ESC ] 7577 ; pid=<claude pid>:time=<unix s>:argv=<b64>,<b64>…:cwd=<b64>:mac=<sha256(body:$OSC7577_TOKEN)> ESC \`
+  to that process's tty (Windows: `CONOUT$`), with argv `claude --resume <session>` plus its `--model`/`--effort`
+  flags. SessionEnd clears the record only after `/exit`, Ctrl-D or logout. `spawn.py` passes `--keep`, so workers
+  come back too. `resume.py backfill` reports the sessions already running, reading each one's token with
+  `ps eww` (macOS) or `/proc` (Linux).
 
 ## Built from
 

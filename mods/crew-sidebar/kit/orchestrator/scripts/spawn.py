@@ -76,7 +76,8 @@ def main(argv):
     if agent == "claude":
         argv_agent += (["--model", model] if model else []) + (["--effort", effort] if effort else [])
     argv_agent.append(f"Read {path} and do what it says.")
-    run = [C.HC, "run", "--bg", "--json", "--name", name, "--cwd", cwd,
+    # --keep: after a crash or restart herdr brings the terminal back and resumes the session (resume.py)
+    run = [C.HC, "run", "--bg", "--keep", "--json", "--name", name, "--cwd", cwd,
            "--label", f"spawned_by={me}", "--label", f"crew.parent={me}"]
     if tab and my_labels.get("herdr.space"):
         run += ["--label", f"herdr.space={my_labels['herdr.space']}"]

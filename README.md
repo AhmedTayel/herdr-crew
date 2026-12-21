@@ -9,6 +9,9 @@ Crew is [herdr](https://herdr.dev)'s own layout plus three panels:
   under it.
 - **Board**: what every agent is doing, grouped by stage, with a Needs you section at the top.
 - **PRs**: your pull requests with approvals, checks and a merge verdict.
+- **Sessions survive crashes**: each tab is tied to its Claude session. If herdr or your machine crashes, every
+  tab comes back running `claude --resume <its session>` with the same model and effort. A session you quit
+  with `/exit` stays closed.
 - **Ticket links**: ticket keys such as `ENG-12` on the board, and ticket group names in the PR panel, are pills
   that open the ticket in your browser. Set where tickets live in `~/orchestrator/config.json`:
   `"ticket_url": "https://linear.app/<workspace>/issue/{id}"`. For Jira, use `"https://<site>.atlassian.net/browse/{id}"`.
@@ -77,6 +80,10 @@ helper agents, how to report, and what Leads do. `install.py --rules --hooks` ma
     `~/orchestrator/inbox/guard.log`)
   - one tab: `CREW_ALLOW_SUBAGENTS=1`
   - everywhere: `"allow_subagents": true` in `config.json`
+- `--hooks` also adds SessionStart and SessionEnd hooks (`scripts/resume.py`). They tell herdr how to resume
+  each tab's session after a crash. Sessions that were already running when you installed: run
+  `python3 ~/orchestrator/scripts/resume.py backfill` once (macOS and Linux). `resume.py show` lists each
+  tab and its session.
 
 Agents start helpers with `spawn.py`. That makes the helper a child of the tab that started it (`hc run --bg`
 from that tab, plus `spawned_by`/`crew.parent` labels), so it nests under its Lead in the Agents sidebar,

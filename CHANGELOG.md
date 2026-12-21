@@ -9,6 +9,11 @@ The sidebar reads this file to show what's new when an update is available. Each
   today, 7 days and 30 days, and links to the changelog and the repo.
 - **Update notice:** an available update now turns the chip into "Crew • Update", instead of a separate chip
   that didn't fit narrow sidebars.
+- **Sessions survive crashes:** each herdr tab is now tied to its Claude session. After a crash or restart,
+  herdr brings every tab back running `claude --resume <its session>` with the same model and effort, instead
+  of an empty shell. Workers started by `spawn.py` come back too. Quitting with `/exit` still closes a session for
+  good. The updater adds the hooks. For sessions that were already running, run
+  `python3 ~/orchestrator/scripts/resume.py backfill` once.
 - **Fix:** the daily update check failed because herdr's `fetch` rejected an option. 1.0.0 and 1.1.0 never
   showed updates, so update this one with `python3 ~/.config/herdr-app/mods/crew-sidebar/kit/update.py`.
 

@@ -8,8 +8,9 @@ layout. The Crew onboarding Lead runs it for you; you can also run it yourself (
   install.py --statusline  wire the usage meters into Claude Code's status line (your own one keeps running)
   install.py --rules       load ~/orchestrator/CREW.md in every Claude Code session (an @import line in
                            ~/.claude/CLAUDE.md; the rules only apply inside herdr)
-  install.py --hooks       inside herdr, block Claude's built-in subagents so every agent is a herdr terminal
-                           nested under its parent (a PreToolUse hook in ~/.claude/settings.json)
+  install.py --hooks       inside herdr: block Claude's built-in subagents so every agent is a herdr terminal
+                           nested under its parent (PreToolUse), and tie each tab to its Claude session so a
+                           crash or restart resumes it (SessionStart/SessionEnd) - hooks in ~/.claude/settings.json
 
 Never touches your data: boards, inbox, registry, config.json, reminders.json. Backs up every file it edits.
 Python 3.9+, no dependencies."""
@@ -53,7 +54,7 @@ def tree(src, dst, upgrade):
 
 
 def backup(path):
-    if path.exists():
+    if path.exists() and not path.with_name(f"{path.name}.bak-{STAMP}").exists():  # first copy of this run wins
         shutil.copy2(path, path.with_name(f"{path.name}.bak-{STAMP}"))
 
 
@@ -85,6 +86,33 @@ def rules():
     md.write_text(text + ("\n" if text and not text.endswith("\n") else "")
                   + "\n# herdr crew: rules for agents running in herdr (ignored outside it)\n" + line + "\n", encoding="utf-8")
     print("rules: added", line, "to", md)
+
+
+def guard_registered():
+    return any("guard.py" in h.get("command", "") for e in load_settings().get("hooks", {}).get("PreToolUse", [])
+               for h in e.get("hooks", []))
+
+
+def resume_hooks():
+    s = load_settings()
+    cmd = f"{q(PY)} {q(ORCH / 'scripts' / 'resume.py')}"
+    changed = False
+    for event in ("SessionStart", "SessionEnd"):
+        lst = s.setdefault("hooks", {}).setdefault(event, [])
+        mine = [h for e in lst for h in e.get("hooks", []) if "resume.py" in h.get("command", "")]
+        if mine:
+            for h in mine:
+                if h["command"] != cmd:
+                    h["command"], changed = cmd, True
+        else:
+            lst.append({"hooks": [{"type": "command", "command": cmd}]})
+            changed = True
+    if changed:
+        save_settings(s)
+        print("hook: each herdr tab resumes its Claude session after a crash or restart")
+        print(f"  sessions already running: {'python' if os.name == 'nt' else 'python3'} {ORCH / 'scripts' / 'resume.py'} backfill")
+    else:
+        print("hook: session resume already registered")
 
 
 def hooks():
@@ -158,6 +186,8 @@ def main(argv):
         rules()
     if "--hooks" in flags:
         hooks()
+    if "--hooks" in flags or (upgrade and guard_registered()):  # upgrades bring the newer hooks along
+        resume_hooks()
     if "--statusline" in flags:
         statusline()
     if kept:
